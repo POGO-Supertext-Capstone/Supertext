@@ -277,3 +277,47 @@ func TestShowEncodeDecode(t *testing.T) {
 		})
 	}
 }
+
+// TestShowEncodeDecode verifies that changes to a slide are properly applied
+func TestUpdateShowSlides(t *testing.T) {
+	testShow := uuid.New().String()
+	slides := []upload.SlideContent{
+		{Index: 1, ID: "1", Content: "<p>This is a test presentation</p>"},
+		{Index: 2, ID: "2", Content: "<p>for TestUploadShow()</p>"},
+	}
+	testShowFilename := "test.pptx"
+
+	ds, err := Open()
+	if err != nil {
+		t.Fatalf("Failed to open DataStore %s", err)
+	}
+	defer ds.Close()
+
+	err = ds.UploadShow(slides, testShow, testShowFilename)
+	if err != nil {
+		t.Fatalf("UploadPPTX failed: %s", err)
+	}
+
+	// Change slide content
+	changedSlides := make([]upload.SlideContent, len(slides))
+	copy(changedSlides, slides)
+	changedSlides[0] = upload.SlideContent{
+		Index:   1,
+		ID:      "1",
+		Content: "<p>New slide content</p>",
+	}
+
+	ds.UpdateShowSlides(testShow, changedSlides)
+
+	// Verify changed content
+	newSlides, err := ds.GetShowSlides(testShow)
+	if err != nil {
+		t.Fatalf("GetShowSlides failed: %s", err)
+	}
+	if newSlides[0].Content != changedSlides[0].Content {
+		t.Errorf("UpdateShowSlides Result: slide[0] is not updated, got %s, want %s", newSlides[0].Content, changedSlides[0].Content)
+	}
+	if newSlides[1] != slides[1] {
+		t.Errorf("UpdateShowSlides Result: slide[1] was unexpectantly changed, got %v, want %v", newSlides[1], slides[1])
+	}
+}
