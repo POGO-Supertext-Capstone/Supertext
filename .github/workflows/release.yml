@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    branches: ["main"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch:
+          - 'linux/amd64'
+          - 'linux/arm64' # Raspberry Pi
+          - 'windows/amd64' # Windows
+          - 'darwin/arm64' # macOS/Apple Silicon
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+      - name: Configure Cross-Compilation
+        id: config
+        run: |
+          GOOSARCH=${{matrix.arch}}
+          GOOS=${GOOSARCH%/*}
+          GOARCH=${GOOSARCH#*/}
+          BINARY_NAME=supertext
+          echo "BINARY_NAME=$BINARY_NAME" >> $GITHUB_ENV
+          echo "GOOS=$GOOS" >> $GITHUB_ENV
+          echo "GOARCH=$GOARCH" >> $GITHUB_ENV
+      - name: Compile
+        run: go build -o "${BINARY_NAME}_${GOOS}_${GOARCH}" -v ./cmd
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BINARY_NAME }}_${{ env.GOOS }}_${{ env.GOARCH }}
+          if-no-files-found: ignore
+          retention-days: 1
+          path: ${{ env.BINARY_NAME }}_${{ env.GOOS }}_${{ env.GOARCH }}
+
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs: build
+    steps:
+      - name: Get Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: builds
+          merge-multiple: true
+      - name: Generate Build ID
+        id: tag
+        run: echo "tag=release-$(date +'%y%m%d%H%M%S')" >> $GITHUB_OUTPUT
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: Daily Release ${{ steps.tag.outputs.tag }}
+          working_directory: builds
+          files: "*"
+         

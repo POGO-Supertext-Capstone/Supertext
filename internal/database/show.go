@@ -1,3 +1,18 @@
+// Copyright (C) 2026 Jacob Hampton, Jamie Murphy, Tom Sharp, Lukas Werner
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 package database
 
 import (
@@ -175,6 +190,45 @@ func (ds *DataStore) DeleteShow(name string) error {
 		err := bucket.DeleteBucket([]byte(name))
 		if err != nil {
 			return fmt.Errorf("failed to delete show %s: %s", name, err)
+		}
+
+		return nil
+	})
+
+	return err
+}
+
+// UpdateShowSlides updates the slide content of a given show
+//
+// Assumes database is open
+func (ds *DataStore) UpdateShowSlides(name string, slides []upload.SlideContent) error {
+
+	// Serialize slides
+	var buf bytes.Buffer
+
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false) // so HTML tags can be read in JSON
+
+	err := encoder.Encode(slides)
+	if err != nil {
+		return fmt.Errorf("failed to serialize slides: %s", err)
+	}
+	data := buf.Bytes()
+
+	err = ds.db.Update(func(tx *bolt.Tx) error {
+		bucket := tx.Bucket([]byte("supertext"))
+		if bucket == nil {
+			return fmt.Errorf("supertext bucket does not exist")
+		}
+
+		// Grabs show bucket.
+		showBucket := bucket.Bucket([]byte(name))
+		if showBucket == nil {
+			return fmt.Errorf("show bucket %s does not exist", name)
+		}
+
+		if err := showBucket.Put([]byte("text"), data); err != nil {
+			return fmt.Errorf("failed to store slides: %s", err)
 		}
 
 		return nil

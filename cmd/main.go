@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Jacob Hampton, Jamie Murphy, Tom Sharp, Lukas Werner
+//
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
@@ -23,6 +25,7 @@ import (
 	"time"
 
 	"github.com/POGO-Supertext-Capstone/Supertext/internal/database"
+	"github.com/POGO-Supertext-Capstone/Supertext/internal/present"
 	"github.com/POGO-Supertext-Capstone/Supertext/internal/systemd"
 	"github.com/POGO-Supertext-Capstone/Supertext/web"
 	"github.com/joho/godotenv"
@@ -30,7 +33,7 @@ import (
 
 func health_check(ds *database.DataStore) error {
 	if _, err := ds.GetVersion(); err != nil {
-		return fmt.Errorf("databse: %w", err)
+		return fmt.Errorf("database: %w", err)
 	}
 
 	client := http.Client{Timeout: 5 * time.Second}
@@ -56,17 +59,32 @@ func main() {
 	}
 	_, devMode := os.LookupEnv("DEV")
 
+	sp := present.NewSlidePublisher()
 	ds, err := database.Open()
 	if err != nil {
 		log.Fatalf("Failed to open DataStore: %s", err)
 	}
+	defer sp.Quit()
 	defer ds.Close()
+
+	web.UseDevTemplates(devMode)
 
 	// "/" also answers the connectivity checks that phones and laptops make
 	// when they join the hotspot, see web.V1_index
 	http.Handle("/", database.HandlerFunc(ds, web.V1_index))
+	http.Handle("GET /v1/shows", database.HandlerFunc(ds, web.V1_list_shows))
+	http.Handle("GET /v1/show/{name}/{id}/edit", database.HandlerFunc(ds, web.V1_edit_show_get))
+	http.Handle("GET /v1/show/{name}/{id}", database.HandlerFunc(ds, web.V1_slide_get))
+	http.Handle("PUT /v1/show/{name}/{id}", database.HandlerFunc(ds, web.V1_slide_put))
+	http.Handle("GET /v1/show/{name}", database.HandlerFunc(ds, web.V1_view_show))
 	http.Handle("GET /v1/upload", database.HandlerFunc(ds, web.V1_upload_get))
+
 	http.Handle("POST /v1/upload", database.HandlerFunc(ds, web.V1_upload_post))
+	http.Handle("GET /v1/view", database.HandlerFunc(ds, web.V1_View))
+	http.Handle("GET /v1/present", database.HandlerFunc(ds, web.V1_Present_Get))
+	http.Handle("POST /v1/present/", present.Handler(sp, database.HandlerFunc(ds, web.V1_Present_Post)))
+	http.Handle("GET /v1/slides", present.Handler(sp, database.HandlerFunc(ds, web.V1_Slides)))
+	http.Handle("GET /v1/stream", present.HandlerFunc(sp, web.V1_Stream))
 
 	http.Handle("/web/", web.StaticHandler(devMode))
 

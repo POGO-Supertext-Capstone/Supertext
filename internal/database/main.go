@@ -1,3 +1,18 @@
+// Copyright (C) 2026 Jacob Hampton, Jamie Murphy, Tom Sharp, Lukas Werner
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 package database
 
 import (
@@ -17,7 +32,9 @@ type DataStore struct {
 }
 
 // Update this number whenever the database schema changes
-const DATABASE_SCHEMA_VERSION = "1"
+// Ver 1: initial version
+// Ver 2: slide id field in json switch from integer to string
+const DATABASE_SCHEMA_VERSION = "2"
 
 // Gets the filesystem path where to store the database
 // The database is either stored within XDG_CONFIG_HOME or XDG_DATA_HOME ($HOME/.config, $HOME/.local/share) respectively,
