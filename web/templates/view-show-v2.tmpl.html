@@ -1,0 +1,60 @@
+<!--
+Copyright (C) 2026 Jacob Hampton, Jamie Murphy, Tom Sharp, Lukas Werner
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval":true}'>
+  <title>{{.Name}}</title>
+  <script src="/web/js/htmx.min.js"></script>
+  <link rel="stylesheet" href="/web/css/view-show-v2.css">
+  <script src="/web/js/view-show-v2.js" defer></script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="main-container">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h3 id="show-name">{{ .Name }}</h3>
+          <span>Slide</span>
+          <input type="number" id="slide-number" min="1" value="1">
+          <span id="total-slides">of {{ len .Slides }}</span>
+        </div>
+
+        <div class="sidebar-content">
+        {{ range .Slides }}
+        <div class="slide-row">
+        <div class="slide-num">{{.Index }}</div>
+        <div class="slide-preview" id="{{.ID}}" data-index="{{.Index}}">
+          <div class="content">{{.HTML}}</div>
+        </div>
+        </div>
+  			{{ end }}
+        </div>
+      </aside>
+
+      <div class="main-slide">
+        <div class="slide-holder">
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
