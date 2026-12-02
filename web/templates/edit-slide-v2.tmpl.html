@@ -1,0 +1,10 @@
+<div class="slide">
+  <div contenteditable="true" data-field="content" class="content" oninput="ensureParagraph(this)">{{.HTML}}</div>
+  <button hx-put="/v2/show/{{.Name}}/{{.ID}}" 
+    hx-vals='js:{"content": this.closest(".slide").querySelector("[data-field=content]").innerHTML}' 
+    hx-target="closest .slide"
+    hx-swap="outerHTML"
+    onclick="handlePreviewUpdate('{{.ID}}')">
+    Save
+  </button>
+</div>

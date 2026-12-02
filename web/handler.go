@@ -176,6 +176,73 @@ func V1_slide_put(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// V2_slide_put accepts modified slide content to replace the contents of a
+// slide given its index and parent show name.
+func V2_slide_put(w http.ResponseWriter, r *http.Request) {
+	showName := r.PathValue("name")
+	if showName == "" {
+		http.Error(w, "Invalid Show Name", http.StatusBadRequest)
+		return
+	}
+	showName, err := url.PathUnescape(showName)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	idRaw := r.PathValue("id")
+	if idRaw == "" {
+		http.Error(w, "Invalid Slide ID", http.StatusBadRequest)
+		return
+	}
+
+	db := database.UseDB(r)
+
+	slides, err := db.GetShowSlides(showName)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("unable to read slide content: %s", err.Error()), http.StatusInternalServerError)
+		return
+	}
+
+	var targetSlide upload.SlideContent
+	var index int
+	for i, slide := range slides {
+		if slide.ID == idRaw {
+			targetSlide = slide
+			index = i
+			break
+		}
+	}
+	if targetSlide == (upload.SlideContent{}) {
+		http.Error(w, fmt.Sprintf("unable to read slide content: no ID found for %s", idRaw), http.StatusInternalServerError)
+		return
+	}
+
+	err = r.ParseForm()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("unable to parse form data: %s", err.Error()), http.StatusBadRequest)
+		return
+	}
+
+	newSlideContent := r.Form.Get("content")
+	slides[index].Content = newSlideContent
+	targetSlide.Content = newSlideContent
+
+	err = db.UpdateShowSlides(showName, slides)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("unable to update show content: %s", err.Error()), http.StatusInternalServerError)
+		return
+	}
+
+	render(w, "edit-slide-v2.tmpl.html", slide{
+		Name:    showName,
+		ID:      targetSlide.ID,
+		Index:   targetSlide.Index,
+		HTML:    template.HTML(targetSlide.Content),
+		Content: targetSlide.Content,
+	})
+}
+
 // V1_edit_show_get displays all shows in the database
 func V1_edit_show_get(w http.ResponseWriter, r *http.Request) {
 	showName := r.PathValue("name")
@@ -225,6 +292,55 @@ func V1_edit_show_get(w http.ResponseWriter, r *http.Request) {
 
 }
 
+// V2_edit_show_get displays all shows in the database
+func V2_edit_show_get(w http.ResponseWriter, r *http.Request) {
+	showName := r.PathValue("name")
+	if showName == "" {
+		http.Error(w, "Invalid Show Name", http.StatusBadRequest)
+		return
+	}
+	showName, err := url.PathUnescape(showName)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	idRaw := r.PathValue("id")
+	if idRaw == "" {
+		http.Error(w, "Invalid Slide ID", http.StatusBadRequest)
+		return
+	}
+
+	db := database.UseDB(r)
+
+	slides, err := db.GetShowSlides(showName)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("unable to read slide content: %s", err.Error()), http.StatusInternalServerError)
+		return
+	}
+
+	var targetSlide upload.SlideContent
+	for _, slide := range slides {
+		if slide.ID == idRaw {
+			targetSlide = slide
+			break
+		}
+	}
+	if targetSlide == (upload.SlideContent{}) {
+		http.Error(w, fmt.Sprintf("unable to read slide content: no ID found for %s", idRaw), http.StatusInternalServerError)
+		return
+	}
+
+	render(w, "edit-slide-v2.tmpl.html", slide{
+		Name:    showName,
+		ID:      targetSlide.ID,
+		Index:   targetSlide.Index,
+		HTML:    template.HTML(targetSlide.Content),
+		Content: targetSlide.Content,
+	})
+
+}
+
 // V1_view_show displays all shows in the database
 func V1_view_show(w http.ResponseWriter, r *http.Request) {
 	showName := r.PathValue("name")
@@ -258,12 +374,53 @@ func V1_view_show(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	render(w, "view-show.tmpl.html", struct {
+	render(w, "view-show-v1.tmpl.html", struct {
 		Name   string
 		Slides []slide
 	}{
 		Name:   showName,
 		Slides: content,
 	})
+}
 
+// V2_view_show displays all shows in the database
+func V2_view_show(w http.ResponseWriter, r *http.Request) {
+	showName := r.PathValue("name")
+	if showName == "" {
+		http.Error(w, "Invalid Show Name", http.StatusBadRequest)
+		return
+	}
+
+	showName, err := url.PathUnescape(showName)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	db := database.UseDB(r)
+
+	data, err := db.GetShowSlides(showName)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	content := make([]slide, len(data))
+
+	for i := range data {
+		content[i] = slide{
+			Index:   data[i].Index + 1,
+			ID:      data[i].ID,
+			HTML:    template.HTML(data[i].Content),
+			Content: data[i].Content,
+		}
+	}
+
+	render(w, "view-show-v2.tmpl.html", struct {
+		Name   string
+		Slides []slide
+	}{
+		Name:   showName,
+		Slides: content,
+	})
 }

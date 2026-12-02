@@ -46,13 +46,20 @@ func main() {
 
 	http.Handle("/", database.HandlerFunc(ds, web.V1_index))
 	http.Handle("GET /v1/shows", database.HandlerFunc(ds, web.V1_list_shows))
+
 	http.Handle("GET /v1/show/{name}/{id}/edit", database.HandlerFunc(ds, web.V1_edit_show_get))
+	http.Handle("GET /v2/show/{name}/{id}/edit", database.HandlerFunc(ds, web.V2_edit_show_get))
+
 	http.Handle("GET /v1/show/{name}/{id}", database.HandlerFunc(ds, web.V1_slide_get))
 	http.Handle("PUT /v1/show/{name}/{id}", database.HandlerFunc(ds, web.V1_slide_put))
-	http.Handle("GET /v1/show/{name}", database.HandlerFunc(ds, web.V1_view_show))
-	http.Handle("GET /v1/upload", database.HandlerFunc(ds, web.V1_upload_get))
+	http.Handle("PUT /v2/show/{name}/{id}", database.HandlerFunc(ds, web.V2_slide_put))
 
+	http.Handle("GET /v1/show/{name}", database.HandlerFunc(ds, web.V1_view_show))
+	http.Handle("GET /v2/show/{name}", database.HandlerFunc(ds, web.V2_view_show))
+
+	http.Handle("GET /v1/upload", database.HandlerFunc(ds, web.V1_upload_get))
 	http.Handle("POST /v1/upload", database.HandlerFunc(ds, web.V1_upload_post))
+
 	http.Handle("GET /v1/view", database.HandlerFunc(ds, web.V1_View))
 	http.Handle("GET /v1/present", database.HandlerFunc(ds, web.V1_Present_Get))
 	http.Handle("POST /v1/present/", present.Handler(sp, database.HandlerFunc(ds, web.V1_Present_Post)))
