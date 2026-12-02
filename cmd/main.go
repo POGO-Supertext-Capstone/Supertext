@@ -16,34 +16,61 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/POGO-Supertext-Capstone/Supertext/internal/database"
 	"github.com/POGO-Supertext-Capstone/Supertext/internal/present"
+	"github.com/POGO-Supertext-Capstone/Supertext/internal/systemd"
 	"github.com/POGO-Supertext-Capstone/Supertext/web"
 	"github.com/joho/godotenv"
 )
 
+func health_check(ds *database.DataStore) error {
+	if _, err := ds.GetVersion(); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+
+	client := http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://127.0.0.1" + listenAddr + "/")
+	if err != nil {
+		return fmt.Errorf("home page: %w", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("home page: %s", resp.Status)
+	}
+	return nil
+}
+
+// listenAddr is where the server accepts connections
+// On the Raspberry Pi the firewall also sends the hotspot's port 80 traffic here
+const listenAddr = ":8081"
+
 func main() {
 	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file")
+	if err != nil && !os.IsNotExist(err) {
+		log.Fatalf("Error loading .env file: %s", err)
 	}
 	_, devMode := os.LookupEnv("DEV")
 
 	sp := present.NewSlidePublisher()
 	ds, err := database.Open()
 	if err != nil {
-		log.Printf("Failed to open DataStore %s", err)
-		return
+		log.Fatalf("Failed to open DataStore: %s", err)
 	}
 	defer sp.Quit()
 	defer ds.Close()
 
 	web.UseDevTemplates(devMode)
 
+	// "/" also answers the connectivity checks that phones and laptops make
+	// when they join the hotspot, see web.V1_index
 	http.Handle("/", database.HandlerFunc(ds, web.V1_index))
 	http.Handle("GET /v1/shows", database.HandlerFunc(ds, web.V1_list_shows))
 	http.Handle("GET /v1/show/{name}/{id}/edit", database.HandlerFunc(ds, web.V1_edit_show_get))
@@ -61,5 +88,14 @@ func main() {
 
 	http.Handle("/web/", web.StaticHandler(devMode))
 
-	log.Fatal(http.ListenAndServe(":8081", nil))
+	// open the port before telling systemd the server is ready, so "ready"
+	// means requests can actually be answered
+	listener, err := net.Listen("tcp", listenAddr)
+	if err != nil {
+		log.Fatalf("Failed to listen on %s: %s", listenAddr, err)
+	}
+	systemd.Ready()
+	systemd.StartWatchdog(context.Background(), func() error { return health_check(ds) })
+
+	log.Fatal(http.Serve(listener, nil))
 }
